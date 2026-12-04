@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
-import { AFDOCS_VERSION } from './version';
+import { AFDOCS_VERSION } from '../version';
+import { ScoreCalculatorService } from '../services/score-calculator';
+import { CacheService } from '../services/cache-service';
 
 /**
  * Main extension lifecycle service
@@ -7,10 +9,11 @@ import { AFDOCS_VERSION } from './version';
  */
 export class ExtensionCoreService {
   private _initialized = false;
-  
+  private _debounceTimer: NodeJS.Timeout | null = null;
+
   constructor(
-    private readonly afdocsModule: typeof import('afdocs'),
-    private readonly configPath: string | null = null,
+    private readonly calculator: ScoreCalculatorService,
+    private readonly cache: CacheService,
   ) {}
 
   /** Initialize the extension on VS Code activation */
@@ -46,15 +49,32 @@ export class ExtensionCoreService {
         
         // Check if changed file has documentation content
         if (uri.fsPath.endsWith('.md') || uri.fsPath.endsWith('.yml')) {
-          // This will be implemented in Phase 1
-          console.log('File changed, triggering re-calculation for:', uri.fsPath);
+          this.debouncedScoreCalculation(uri.fsPath);
         }
       },
     );
   }
 
+  /**
+   * Debounced calculation to ensure editor responsiveness
+   */
+  private debouncedScoreCalculation(filePath: string): void {
+    if (this._debounceTimer) {
+      clearTimeout(this._debounceTimer);
+    }
+
+    this._debounceTimer = setTimeout(async () => {
+      try {
+        console.log('Calculating score for:', filePath);
+        // Implementation for Phase 1
+      } catch (error) {
+        console.error('Error calculating score:', error);
+      }
+    }, 2000);
+  }
+
   /** Register hover providers for markdown links */
-  private async registerHoverProviders(): Promise<void> {
+  private async registerMarkdownHoverProviders(): Promise<void> {
     // Implementation for Phase 1
   }
 
