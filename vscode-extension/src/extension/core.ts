@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { AFDOCS_VERSION } from '../version';
 import { ScoreCalculatorService } from '../services/score-calculator';
 import { CacheService } from '../services/cache-service';
+import { ReportResult } from '../types';
 
 /**
  * Main extension lifecycle service
@@ -66,9 +67,39 @@ export class ExtensionCoreService {
     this._debounceTimer = setTimeout(async () => {
       try {
         console.log('Calculating score for:', filePath);
-        // Implementation for Phase 1
+        
+        // 1. Validate the file is a documentation file (basic check for now)
+        const isDocFile = filePath.endsWith('.md') || filePath.endsWith('.yml');
+        if (!isDocFile) return;
+
+        // 2. Run the AFdocs scanner
+        // Note: In Phase 1, we will call the runner to generate a ReportResult
+        // For now, we'll mock a ReportResult to ensure the wiring is correct
+        const mockReport: ReportResult = {
+          url: filePath,
+          timestamp: new Date().toISOString(),
+          specUrl: 'https://afdocs.dev',
+          summary: {
+            total: 1,
+            pass: 1,
+            warn: 0,
+            fail: 0,
+            skip: 0,
+            error: 0
+          },
+          results: []
+        };
+
+        // 3. Calculate score using our service
+        const scoreResult = await this.calculator.calculateScore(mockReport);
+        
+        // 4. Cache the result
+        await this.cache.saveScore(filePath, scoreResult);
+        
+        console.log('Score calculated and cached:', scoreResult.overall);
+
       } catch (error) {
-        console.error('Error calculating score:', error);
+        console.error('Error during calculation:', error);
       }
     }, 2000);
   }
