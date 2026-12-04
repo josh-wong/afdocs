@@ -1,4 +1,4 @@
-import type { ReportResult } from '../../types'; // Adjusting to relative path for now during development
+import type { ReportResult } from '../../types';
 import { computeScore } from '../../scoring/index';
 
 /**
@@ -18,7 +18,7 @@ export class ScoreCalculatorService {
   ): Promise<{ 
     overall: { score: number; grade: string };
     categoryScores: Array<{ name: string; score: number | null; grade: string | null }>;
-    diagnostics: any[]; // Using any[] for diagnostics temporarily
+    diagnostics: any[];
   }> {
     
     try {
@@ -43,10 +43,13 @@ export class ScoreCalculatorService {
     categoryScores: Array<{ name: string; score: number | null; grade: string | null }>;
     diagnostics: any[];
   }> {
-    // Simple heuristic: score based on character count (fallback only)
-    const score = Math.min(100, Math.round(reportResult.content.length * 0.5));
+    // Simple heuristic: score based on successful checks vs total checks
+    const total = reportResult.summary.total;
+    const pass = reportResult.summary.pass;
+    const score = total > 0 ? Math.round((pass / total) * 100) : 100;
+    
     return {
-      overall: { score, grade: 'B' },
+      overall: { score, grade: score > 80 ? 'A' : score > 60 ? 'B' : 'C' },
       categoryScores: [],
       diagnostics: []
     };
