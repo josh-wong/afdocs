@@ -3,6 +3,7 @@ import { AFDOCS_VERSION } from '../version';
 import { ScoreCalculatorService } from '../services/score-calculator';
 import { CacheService } from '../services/cache-service';
 import { ReportResult } from '../types';
+import { runChecks } from '../../runner';
 
 /**
  * Main extension lifecycle service
@@ -68,32 +69,17 @@ export class ExtensionCoreService {
       try {
         console.log('Calculating score for:', filePath);
         
-        // 1. Validate the file is a documentation file (basic check for now)
+        // Validate the file is a documentation file
         const isDocFile = filePath.endsWith('.md') || filePath.endsWith('.yml');
         if (!isDocFile) return;
 
-        // 2. Run the AFdocs scanner
-        // Note: In Phase 1, we will call the runner to generate a ReportResult
-        // For now, we'll mock a ReportResult to ensure the wiring is correct
-        const mockReport: ReportResult = {
-          url: filePath,
-          timestamp: new Date().toISOString(),
-          specUrl: 'https://afdocs.dev',
-          summary: {
-            total: 1,
-            pass: 1,
-            warn: 0,
-            fail: 0,
-            skip: 0,
-            error: 0
-          },
-          results: []
-        };
+        // 1. Run the actual AFdocs runner
+        const report: ReportResult = await runChecks(filePath);
 
-        // 3. Calculate score using our service
-        const scoreResult = await this.calculator.calculateScore(mockReport);
+        // 2. Calculate score using our service
+        const scoreResult = await this.calculator.calculateScore(report);
         
-        // 4. Cache the result
+        // 3. Cache the result
         await this.cache.saveScore(filePath, scoreResult);
         
         console.log('Score calculated and cached:', scoreResult.overall);
