@@ -22,7 +22,7 @@ export class HoverProvider {
   }
 
   /**
-   * Internal provider for Markdown links
+   * Internal provider for Markdown files
    */
   private registerMarkdownHoverProvider(): HoverProviderImplementation {
     return new MarkdownHoverProvider(this.calculator, this.cache);
@@ -39,9 +39,15 @@ class MarkdownHoverProvider implements HoverProviderImplementation {
   ) {}
 
   /**
-   * Provides a hover message for a URI
+   * Provides a hover message for a URL in an MD or MDX file
    */
   async provideHover(document: vscode.TextDocument, position: vscode.Position): Promise<string | undefined> {
+    // Check if the document is a markdown or mdx file
+    const isMarkdown = document.filename.endsWith('.md') || document.filename.endsWith('.mdx');
+    if (!isMarkdown) {
+      return undefined;
+    }
+
     const text = document.text;
     const line = document.lineAt(position);
     
@@ -56,7 +62,6 @@ class MarkdownHoverProvider implements HoverProviderImplementation {
     if (!urlMatch) return undefined;
 
     const url = urlMatch[0];
-    
     // Fetch from cache
     const cachedResult = await this.cache.loadScore(url);
     if (cachedResult) {
@@ -64,7 +69,7 @@ class MarkdownHoverProvider implements HoverProviderImplementation {
     }
 
     // If not cached, trigger a calculation
-    // Note: The calculation is handled by the FileSystemWatcher, 
+    // Note: The calculation is handled by the FileSystemWatcher,
     // but we can trigger it manually here for immediate response.
     return 'Calculating score for this URL...';
   }
@@ -82,8 +87,7 @@ class MarkdownHoverProvider implements HoverProviderImplementation {
     if (result.diagnostics && result.diagnostics.length > 0) {
       message += `**Diagnostics:**\n`;
       result.diagnostics.forEach((d: any) => {
-        message += `- ${d.message}\n  _Resolution: ${d.resolution}_\n`;
-      });
+        message += `- ${d.message}\n  _Resolution: ${d.resolution}_\n`);
     } else {
       message += `✅ This link follows the Agent-Friendly Specification.`;
     }
