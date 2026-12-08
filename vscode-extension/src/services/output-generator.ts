@@ -1,17 +1,23 @@
 import * as fs from 'fs/promises';
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { formatJson } from '../../cli/formatters/json';
 import { formatScorecard } from '../../cli/formatters/scorecard';
 import type { ReportResult } from '../../types';
+import { ScoreCalculatorService } from '../services/score-calculator';
+import { OutputManager } from '../utils/output-manager';
 
 /**
  * Service for generating multi-format outputs
  * Supports HTML scorecards, Markdown reports, and JSON exports
  */
 export class OutputGeneratorService {
-  private readonly outputPath: string;
+  private readonly outputBaseDir: string;
   
-  constructor(private readonly scoreCalculator: any) {}
+  constructor(private readonly calculator: ScoreCalculatorService) {
+    // Default to .afdocs-analysis if not configured
+    this.outputBaseDir = OutputManager.getOutputDirectory();
+  }
 
   /**
    * Generate a formatted output file in specified format
@@ -42,35 +48,64 @@ export class OutputGeneratorService {
     }
 
     // Ensure the output directory exists
-    await this.ensureOutputDirectory();
+    await OutputManager.ensureOutputDirectory();
 
-    const fileUri = vscode.Uri.file(this.outputPath.replace('\\', '/'));
+    // Determine the specific file path based on format
+    const filePath = OutputManager.getPathForFormat(formatType);
+    const fileUri = vscode.Uri.file(filePath);
     
     // Write the file content
-    await vscode.workspace.fs.writeFile(
-      fileUri,
-      new TextEncoder().encode(content)
-    );
+    try {
+      await vscode.workspace.fs.writeFile(
+        fileUri,
+        new TextEncoder().encode(content)
+      );
+      vscode.window.showInformationMessage(`Report successfully exported to: ${filePath}`);
+    } catch (error) {
+      vscode.window.showErrorMessage(`Failed to write report: ${error.message}`);
+    }
   }
 
   /**
    * Generate a formatted Markdown-style output
    */
   private async formatAsMarkdown(reportResult: ReportResult): Promise<string> {
-    // For now, we use the JSON formatter as a fallback for Markdown
-    // To be improved in Phase 2
-    return formatJson(reportResult);
-  }
+    const { summary, categoryScores, diagnostics } = reportResult;
+    const score = summary.score;
+    const grade = summary.grade;
 
-  /**
-   * Ensure the output directory exists based on project config
-   */
-  private async ensureOutputDirectory(): Promise<void> {
-    const outputDir = OutputManager.getOutputDirectory();
-    try {
-      await fs.promises.access(outputDir);
-    } catch (error) {
-      await fs.promises.mkdir(outputDir, { recursive: true });
+    let markdown = `# AFdocs Analysis Report\n\n`;
+    markdown += `## Overall Score: ${score}/100 (${grade})\n\n`;
+    
+    if (summary.pass > 0) {
+      markdown += `**Status:** ✅ ${summary.pass} of ${summary.total} checks passed.\n\n`;
+    } else {
+      markdown += `**Status:** ❌ No checks passed.\n\n`;
     }
+
+    if (categoryScores && categoryScores.length > 0) {
+      markdown += `## Category Breakdown\n\n`;
+      categoryScores.forEach(cs => {
+        const csScore = cs.score !== null ? cs.score : 0;
+        markdown += `- **${cs.name}**: ${csScore}/100 (${cs.grade || 'N/A'})\n`;
+      });
+      markdown += `\n`;
+    }
+
+    if (diagnostics && diagnostics.length > 0) {
+      markdown += `## Diagnostics & Recommendations\n\n`;
+      diagnostics.forEach((d, index) => {
+        const icon = d.severity === 'critical' ? '❌' : '⚠️';
+        markdown += `${index + 1}. ${icon} **${d.message}**\n`;
+        if (d.resolution) {
+          markdown += `   *Resolution:* ${d.resolution}\n`;
+        }
+        markdown += `\n`;
+      });
+    } else {
+      markdown += `✅ No diagnostics found. This documentation follows the Agent-Friendly Specification.\n`;
+    }
+
+    return markdown;
   }
 }

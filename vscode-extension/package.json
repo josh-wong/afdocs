@@ -38,5 +38,35 @@
     "eslint": "^8.0.0"
   },
   "publishConcentrate": true,
-  "source": "."
+  "source": ".",
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onReadFile:*.md",
+    "onReadFile:*.yml"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "afdocs.exportReport",
+        "title": "AFdocs: Export Report",
+        "description": "Generate an AFdocs report in HTML, Markdown, or JSON format."
+      }
+    ],
+    "configuration": {
+      "title": "AFdocs Integration",
+      "properties": {
+        "afdocs.outputPath": {
+          "type": "string",
+          "default": ".afdocs-analysis",
+          "description": "The directory where reports will be saved."
+        },
+        "afdocs.outputFormat": {
+          "type": "string",
+          "default": "html",
+          "description": "The default format for reports (html, markdown, json).",
+          "enum": ["html", "markdown", "json"]
+        }
+      }
+    ]
+  }
 }

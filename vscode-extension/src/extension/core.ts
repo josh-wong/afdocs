@@ -4,6 +4,8 @@ import { ScoreCalculatorService } from '../services/score-calculator';
 import { CacheService } from '../services/cache-service';
 import { ReportResult } from '../types';
 import { runChecks } from '../../runner';
+import { OutputGeneratorService } from '../services/output-generator';
+import { HoverProvider } from '../hover';
 
 /**
  * Main extension lifecycle service
@@ -16,6 +18,7 @@ export class ExtensionCoreService {
   constructor(
     private readonly calculator: ScoreCalculatorService,
     private readonly cache: CacheService,
+    private readonly outputGenerator: OutputGeneratorService,
   ) {}
 
   /** Initialize the extension on VS Code activation */
@@ -25,8 +28,10 @@ export class ExtensionCoreService {
     // Register workspace providers
     await this.registerFileProviders();
     
-    // Register interaction providers
-    await this.registerHoverProviders();
+  /** Register interaction providers */
+  private async registerHoverProviders(): Promise<void> {
+    await this.registerMarkdownHoverProviders();
+  }
 
     console.log(`AFdocs Extension v${AFDOCS_VERSION} loaded`);
     
@@ -35,9 +40,6 @@ export class ExtensionCoreService {
 
   /** Register workspace-specific file providers */
   private async registerFileProviders(): Promise<void> {
-    // Register markdown document hover provider
-    await this.registerMarkdownHoverProvider();
-
     // Register score display in document info column (sidebar)
     await this.registerScoreDisplayProvider();
 
@@ -73,7 +75,7 @@ export class ExtensionCoreService {
         const isDocFile = filePath.endsWith('.md') || filePath.endsWith('.yml');
         if (!isDocFile) return;
 
-        // 1. Run the actual AFdocs runner
+        // 1. Run the actual AFdocs scanner
         const report: ReportResult = await runChecks(filePath);
 
         // 2. Calculate score using our service
@@ -92,11 +94,44 @@ export class ExtensionCoreService {
 
   /** Register hover providers for markdown links */
   private async registerMarkdownHoverProviders(): Promise<void> {
-    // Implementation for Phase 1
+    const provider = new HoverProvider(this.calculator, this.cache);
+    await provider.register();
   }
 
   /** Register score display provider */
   private async registerScoreDisplayProvider(): Promise<void> {
     // Implementation for Phase 1
+  }
+
+  /**
+   * Registers the commands for the extension
+   */
+  private async registerCommands(): Promise<void> {
+    vscode.commands.registerCommand('afdocs.exportReport', async () => {
+      const selection = await vscode.window.showInputBox({
+        prompt: 'Enter output format (html, markdown, json)',
+        defaultSelection: 'html',
+        validateInput: (value: string) => ['html', 'markdown', 'json'].includes(value.toLowerCase())
+      });
+
+      if (!selection) return;
+
+      const format = selection.toLowerCase() as 'html' | 'markdown' | 'json';
+
+      try {
+        const currentFile = vscode.workspace.activeTextEditor?.document.uri.fsPath;
+        if (currentFile) {
+          const report = await runChecks(currentFile);
+          const scoreResult = await this.calculator.calculateScore(report);
+          
+          await this.outputGenerator.generateOutput(scoreResult, format);
+          vscode.window.showInformationMessage(`Report exported in ${format} format.`);
+        } else {
+          vscode.window.showWarningMessage('No active editor found. Please open a file first.');
+        }
+      } catch (error) {
+        vscode.window.showErrorMessage(`Failed to export report: ${error.message}`);
+      }
+    });
   }
 }
