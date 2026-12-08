@@ -1,0 +1,101 @@
+import * as vscode from 'vscode';
+import { ReportResult } from '../types';
+import { ScoreCalculatorService } from '../services/score-calculator';
+import { CacheService } from '../services/cache-service';
+
+/**
+ * Handles hover requests for documentation URLs.
+ * Provides immediate feedback on agent-friendliness scores and diagnostics.
+ */
+export class HoverProvider {
+  constructor(
+    private readonly calculator: ScoreCalculatorService,
+    private readonly cache: CacheService,
+  ) {}
+
+  /**
+   * Registers the hover provider with VS Code
+   */
+  public async register(): Promise<void> {
+    const provider = this.registerMarkdownHoverProvider();
+    await provider.register();
+  }
+
+  /**
+   * Internal provider for Markdown links
+   */
+  private registerMarkdownHoverProvider(): HoverProviderImplementation {
+    return new MarkdownHoverProvider(this.calculator, this.cache);
+  }
+}
+
+/**
+ * Specific implementation for Markdown files
+ */
+class MarkdownHoverProvider implements HoverProviderImplementation {
+  constructor(
+    private readonly calculator: ScoreCalculatorService,
+    private readonly cache: CacheService,
+  ) {}
+
+  /**
+   * Provides a hover message for a URI
+   */
+  async provideHover(document: vscode.TextDocument, position: vscode.Position): Promise<string | undefined> {
+    const text = document.text;
+    const line = document.lineAt(position);
+    
+    // Basic logic to find a URL on the current line
+    // In a production app, we'd use a more robust Regex or parser
+    const lineText = text.substring(
+      line.start.character,
+      line.end.character
+    );
+    
+    const urlMatch = lineText.match(/https?:\/\/[^\s\)]+/);
+    if (!urlMatch) return undefined;
+
+    const url = urlMatch[0];
+    
+    // Fetch from cache
+    const cachedResult = await this.cache.loadScore(url);
+    if (cachedResult) {
+      return this.formatHoverMessage(cachedResult);
+    }
+
+    // If not cached, trigger a calculation
+    // Note: The calculation is handled by the FileSystemWatcher, 
+    // but we can trigger it manually here for immediate response.
+    return 'Calculating score for this URL...';
+  }
+
+  /**
+   * Formats the score and diagnostics into a readable string
+   */
+  private formatHoverMessage(result: any): string {
+    const { overall } = result;
+    const score = overall.score;
+    const grade = overall.grade;
+
+    let message = `**Score: ${score}/100 (${grade})**\n\n`;
+    
+    if (result.diagnostics && result.diagnostics.length > 0) {
+      message += `**Diagnostics:**\n`;
+      result.diagnostics.forEach((d: any) => {
+        message += `- ${d.message}\n  _Resolution: ${d.resolution}_\n`;
+      });
+    } else {
+      message += `✅ This link follows the Agent-Friendly Specification.`;
+    }
+
+    return message;
+  }
+}
+
+/**
+ * VS Code HoverProvider implementation interface
+ */
+interface HoverProviderImplementation {
+  register(): Promise<void>;
+  provideHover(document: vscode.TextDocument, position: vscode.Position): Promise<string | undefined>;
+}
