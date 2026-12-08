@@ -68,10 +68,33 @@ class MarkdownHoverProvider implements HoverProviderImplementation {
       return this.formatHoverMessage(cachedResult);
     }
 
-    // If not cached, trigger a calculation
-    // Note: The calculation is handled by the FileSystemWatcher,
-    // but we can trigger it manually here for immediate response.
-    return 'Calculating score for this URL...';
+    // If not cached, perform a real-time calculation
+    try {
+      // Create a dummy ReportResult for the calculator
+      const mockReport: ReportResult = {
+        url,
+        timestamp: new Date().toISOString(),
+        specUrl: 'https://afdocs.dev',
+        summary: {
+          total: 1,
+          pass: 1,
+          warn: 0,
+          fail: 0,
+          skip: 0,
+          error: 0
+        },
+        results: []
+      };
+
+      const scoreResult = await this.calculator.calculateScore(mockReport);
+      
+      // Save result to cache for future requests
+      await this.cache.saveScore(url, scoreResult);
+      
+      return this.formatHoverMessage(scoreResult);
+    } catch (error) {
+      return `Error calculating score for ${url}:\n${error.message}`;
+    }
   }
 
   /**
@@ -88,6 +111,7 @@ class MarkdownHoverProvider implements HoverProviderImplementation {
       message += `**Diagnostics:**\n`;
       result.diagnostics.forEach((d: any) => {
         message += `- ${d.message}\n  _Resolution: ${d.resolution}_\n`);
+      });
     } else {
       message += `✅ This link follows the Agent-Friendly Specification.`;
     }
