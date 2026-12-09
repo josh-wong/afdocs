@@ -28,10 +28,12 @@ export class ExtensionCoreService {
     // Register workspace providers
     await this.registerFileProviders();
     
-  /** Register interaction providers */
-  private async registerHoverProviders(): Promise<void> {
-    await this.registerMarkdownHoverProviders();
-  }
+    // Register interaction providers
+    await this.registerInteractionProviders();
+
+    // Register status bar provider
+    await this.registerStatusBarProvider();
+    await this.registerCommands();
 
     console.log(`AFdocs Extension v${AFDOCS_VERSION} loaded`);
     
@@ -59,6 +61,12 @@ export class ExtensionCoreService {
     );
   }
 
+  /** Register interaction providers */
+  private async registerInteractionProviders(): Promise<void> {
+    const provider = new HoverProvider(this.calculator, this.cache);
+    await provider.register();
+  }
+
   /**
    * Debounced calculation to ensure editor responsiveness
    */
@@ -84,10 +92,14 @@ export class ExtensionCoreService {
         // 3. Cache the result
         await this.cache.saveScore(filePath, scoreResult);
         
+        // 4. Update Status Bar
+        this.updateStatusBar(scoreResult.overall.score, scoreResult.overall.grade);
+        
         console.log('Score calculated and cached:', scoreResult.overall);
 
       } catch (error) {
         console.error('Error during calculation:', error);
+        this.updateStatusBar(0, 'N/A');
       }
     }, 2000);
   }
@@ -133,5 +145,33 @@ export class ExtensionCoreService {
         vscode.window.showErrorMessage(`Failed to export report: ${error.message}`);
       }
     });
+  }
+
+  /**
+   * Manages the Status Bar items for the extension
+   */
+  private statusBarItem: vscode.StatusBarItem | null = null;
+
+  private async registerStatusBarProvider(): Promise<void> {
+    this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, vscode. StatusBarColor.Amber);
+    this.statusBarItem.text = `$(info) AFdocs: Ready`;
+    this.statusBarItem.show();
+    this.statusBarItem.push(vscode.StatusBarAlignment.Right, `$(info) AFdocs: Ready`);
+  }
+
+  private updateStatusBar(score: number, grade: string): void {
+    if (this.statusBarItem) {
+      this.statusBarItem.text = `$(info) AFdocs: ${score}/100 (${grade})`;
+      this.statusBarItem.push(vscode.StatusBarAlignment.Right, `$(info) AFdocs: ${score}/100 (${grade})`);
+      this.statusBarItem.show();
+    }
+  }
+
+  /**
+   * Registers the interaction providers
+   */
+  private async registerInteractionProviders(): Promise<void> {
+    const provider = new HoverProvider(this.calculator, this.cache);
+    await provider.register();
   }
 }
