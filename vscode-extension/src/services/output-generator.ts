@@ -1,8 +1,8 @@
 import * as fs from 'fs/promises';
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { formatJson } from '../../cli/formatters/json';
-import { formatScorecard } from '../../cli/formatters/scorecard';
+import { formatJson } from '../../../src/cli/formatters/json';
+import { formatScorecard } from '../../../src/cli/formatters/scorecard';
 import type { ReportResult } from '../../types';
 import { ScoreCalculatorService } from '../services/score-calculator';
 import { OutputManager } from '../utils/output-manager';
