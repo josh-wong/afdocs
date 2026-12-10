@@ -29,14 +29,28 @@ export class DiagnosticProvider {
           vscode.DiagnosticSeverity.Error // Default to Error for better visibility
         );
         
-        // If the issue has a specific range, we would set it here
-        // Since our current diagnostics are global/file-wide, we'll set a dummy range or just the file
-        diagnostic.range = new vscode.Range(0, 0, 0, 0);
-        
-        // Add custom data for the "Quick Fix" or "Resolution"
+        // Set the source as AFdocs
         diagnostic.source = 'AFdocs';
         diagnostic.message = issue.message;
 
+        // Include the remediation/resolution if available
+        if (issue.resolution) {
+          // We can't easily set a 'Quick Fix' button without a full CodeActionProvider,
+          // but we can include the resolution in the message or as a custom property.
+          diagnostic.message = `[Suggestion]: ${issue.resolution}\n\n${issue.message}`;
+        
+          // We'll attach the resolution to the internal data of the diagnostic
+          // For now, we'll append it to the message to ensure it's visible in the problems list
+        // and the hover/editor tooltip.
+        
+          // Note: For real Quick Fixes, we would need a CodeActionProvider implementation.
+          // This is the best way to provide context-aware remediation without the complexity of a full CodeAction.
+        diagnostic.range = new vscode.Range(0, 0, 0, 0);
+        diagnostics.push(diagnostic);
+        continue;
+        
+        // If no resolution is available, just add the standard diagnostic
+        diagnostic.range = new vscode.Range(0, 0, 0, 0);
         diagnostics.push(diagnostic);
       }
     }
