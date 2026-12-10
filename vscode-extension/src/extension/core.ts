@@ -14,12 +14,15 @@ import { HoverProvider } from '../hover';
 export class ExtensionCoreService {
   private _initialized = false;
   private _debounceTimer: NodeJS.Timeout | null = null;
+  private diagnosticProvider: DiagnosticProvider;
 
   constructor(
     private readonly calculator: ScoreCalculatorService,
     private readonly cache: CacheService,
     private readonly outputGenerator: OutputGeneratorService,
-  ) {}
+  ) {
+    this.diagnosticProvider = new DiagnosticProvider(this.calculator);
+  }
 
   /** Initialize the extension on VS Code activation */
   async initialize(): Promise<void> {
@@ -63,8 +66,39 @@ export class ExtensionCoreService {
 
   /** Register interaction providers */
   private async registerInteractionProviders(): Promise<void> {
-    const provider = new HoverProvider(this.calculator, this.cache);
-    await provider.register();
+    // Register the existing HoverProvider
+    const hoverProvider = new HoverProvider(this.calculator, this.cache);
+    await hoverProvider.register();
+
+    // Register the TextDocumentSyncProvider for real-time diagnostics
+    const syncProvider = vscode.languages.registerTextDocumentSyncProvider(
+      { language: 'markdown', scheme: 'file' },
+      { language: 'yaml', scheme: 'file' },
+      async (document: vscode.TextDocument, token => {
+        const content = document.getText();
+        const uri = vscode.Uri.file(document.uri.fsPath);
+
+        try {
+          const report: ReportResult = await runChecks(document.uri.fsPath);
+          const scoreResult = await this.calculator.calculateScore(report);
+          
+          // Update Status Bar
+          this.updateStatusBar(scoreResult.overall.score, scoreResult.overall.grade);
+
+          // Get Diagnostics
+          const diagnostics = this.diagnosticProvider.getDiagnostics(scoreResult, uri);
+          return diagnostics;
+        } catch (error) {
+          console.error('Error in TextDocumentSyncProvider:', error);
+          return [];
+        }
+      })
+    );
+
+    // Clean up the provider on disposal
+    return () => {
+      syncProvider.dispose();
+    };
   }
 
   /**
