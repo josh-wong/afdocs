@@ -179,6 +179,18 @@ export class ExtensionCoreService {
         vscode.window.showErrorMessage(`Failed to export report: ${error.message}`);
       }
     });
+
+    vscode.commands.registerCommand('afdocs.showGraph', async () => {
+      const currentFile = vscode.workspace.activeTextEditor?.document.uri.fsPath;
+      if (currentFile) {
+        const report = await runChecks(currentFile);
+        const scoreResult = await this.calculator.calculateScore(report);
+        const graphProvider = new GraphWebviewProvider('Documentation Health Score', scoreResult, this.graphService);
+        graphProvider.show();
+      } else {
+        vscode.window.showWarningMessage('No active editor found. Please open a file first.');
+      }
+    });
   }
 
   /**
