@@ -15,7 +15,14 @@ export class OutputManager {
     const customPath = config.get<string>('output.path');
     
     if (customPath) {
-      return customPath;
+      const trimmed = customPath.trim();
+      
+      // Validation: Ensure path is not empty and doesn't contain forbidden characters
+      const isValid = trimmed.length > 0 && !/[<>:"\/\?\*\|]/.test(trimmed);
+      
+      if (isValid) {
+        return trimmed;
+      }
     }
     
     return '.afdocs-analysis';
@@ -28,8 +35,10 @@ export class OutputManager {
     const outputDir = this.getOutputDirectory();
     
     try {
+      // Access check ensures directory exists and is accessible
       await fs.access(outputDir);
     } catch (error) {
+      // Ensure the directory is created recursively
       await fs.mkdir(outputDir, { recursive: true });
     }
   }
@@ -45,6 +54,9 @@ export class OutputManager {
       json: '.json'
     };
     
-    return path.join(base, `report-${formatType}${extensions[formatType]}`);
+    // Strip trailing slashes to ensure path.join works correctly
+    const cleanBase = base.endsWith('/') || base.endsWith('\\') ? base.slice(0, -1) : base;
+    
+    return path.join(cleanBase, `report-${formatType}${extensions[formatType]}`);
   }
 }
